@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>☠ DARK SYSTEM ☠</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: monospace;
+    background: black;
+    color: red;
+}
+
+/* Sidebar */
+.sidebar {
+    width: 250px;
+    height: 100vh;
+    background: #050505;
+    position: fixed;
+    top: 0;
+    left: 0;
+    transform: translateX(-100%);
+    transition: 0.4s;
+    padding: 15px;
+    box-shadow: 0 0 20px red;
+}
+.sidebar.active { transform: translateX(0); }
+
+.sidebar button {
+    width: 100%;
+    margin: 10px 0;
+    padding: 12px;
+    background: black;
+    border: 1px solid red;
+    color: red;
+    cursor: pointer;
+}
+
+/* Topbar */
+.topbar {
+    display: flex;
+    padding: 10px;
+}
+
+/* Tabs */
+.tabs {
+    display: flex;
+    background: #111;
+    padding: 5px;
+}
+.tab {
+    padding: 8px;
+    border: 1px solid red;
+    margin-right: 5px;
+    cursor: pointer;
+}
+.tab.active {
+    background: red;
+    color: black;
+}
+
+/* Search */
+.search-bar {
+    display: flex;
+    padding: 10px;
+}
+input {
+    flex: 1;
+    padding: 10px;
+    background: black;
+    color: red;
+    border: 1px solid red;
+}
+button {
+    padding: 10px;
+    background: red;
+    border: none;
+}
+
+/* Terminal */
+#terminalPage { display:none; padding:10px;}
+#output { height:70vh; overflow:auto; color:lime;}
+#command { width:100%; padding:10px; background:black; color:lime; border:1px solid lime;}
+
+iframe {
+    width: 100%;
+    height: 65vh;
+    border: none;
+}
+</style>
+</head>
+
+<body>
+
+<!-- Sidebar -->
+<div class="sidebar" id="sidebar">
+    <button onclick="closeSidebar()">❌ CLOSE</button>
+    <button onclick="openTerminal()">💻 TERMINAL</button>
+    <button onclick="openBrowser()">🌐 BROWSER</button>
+</div>
+
+<!-- Browser -->
+<div id="browserPage">
+
+<div class="topbar">
+<button onclick="openSidebar()">☰</button>
+<button onclick="openTerminal()">💻</button>
+</div>
+
+<div class="tabs" id="tabs"></div>
+
+<div class="search-bar">
+<input id="url" placeholder="mysite.inc">
+<button onclick="search()">GO</button>
+<button onclick="addTab()">＋</button>
+<button onclick="removeTab()">－</button>
+</div>
+
+<iframe id="viewer"></iframe>
+
+</div>
+
+<!-- Terminal -->
+<div id="terminalPage">
+<button onclick="openBrowser()">⬅ رجوع</button>
+
+<div id="output">> SYSTEM READY<br></div>
+<input id="command" placeholder="> command">
+</div>
+
+<!-- Supabase -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
+
+<script>
+
+// 🔥 ضع معلومات Supabase هنا 🔥
+const SUPABASE_URL = "https://phavfgrjamvaepudvdrn.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBoYXZmZ3JqYW12YWVwdWR2ZHJuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ4MTU3MjMsImV4cCI6MjA5MDM5MTcyM30.DdnotQWQ_03v4u1pQpU5HkSBebr_aQKrCrKHd7h6usY";
+
+const client = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// =============================
+
+/* Sidebar */
+function openSidebar(){
+    document.getElementById("sidebar").classList.add("active");
+}
+function closeSidebar(){
+    document.getElementById("sidebar").classList.remove("active");
+}
+
+/* Pages */
+function openTerminal(){
+    document.getElementById("browserPage").style.display="none";
+    document.getElementById("terminalPage").style.display="block";
+}
+function openBrowser(){
+    document.getElementById("terminalPage").style.display="none";
+    document.getElementById("browserPage").style.display="block";
+}
+
+/* Tabs */
+let tabs=[];
+let currentTab=0;
+
+function addTab(){
+    tabs.push("about:blank");
+    renderTabs();
+}
+function removeTab(){
+    if(tabs.length===0) return;
+    tabs.splice(currentTab,1);
+    currentTab=0;
+    renderTabs();
+}
+
+function renderTabs(){
+    let container=document.getElementById("tabs");
+    container.innerHTML="";
+    tabs.forEach((t,i)=>{
+        let div=document.createElement("div");
+        div.className="tab "+(i===currentTab?"active":"");
+        div.innerText="Tab "+(i+1);
+        div.onclick=function(){
+            currentTab=i;
+            document.getElementById("viewer").src=tabs[i];
+            renderTabs();
+        };
+        container.appendChild(div);
+    });
+}
+
+/* Search */
+async function search(){
+    let url=document.getElementById("url").value.replace(".inc","");
+
+    let { data } = await client
+    .from("sites")
+    .select("*")
+    .eq("name", url)
+    .single();
+
+    if(data){
+        let blob=new Blob([data.html],{type:"text/html"});
+        let local=URL.createObjectURL(blob);
+        document.getElementById("viewer").src=local;
+        tabs[currentTab]=local;
+    } else {
+        alert("❌ الموقع غير موجود");
+    }
+}
+
+/* Terminal */
+let step=0;
+let siteData={};
+
+document.getElementById("command").addEventListener("keydown", async function(e){
+if(e.key==="Enter"){
+let input=this.value;
+print("> "+input);
+this.value="";
+
+if(input==="/exit"){
+openBrowser();
+return;
+}
+
+if(step===0){
+if(input==="/newsite"){
+print("اسم الموقع:");
+step=1;
+}else{
+print("أمر غير معروف");
+}
+}
+
+else if(step===1){
+siteData.name=input;
+print("الوصف:");
+step=2;
+}
+
+else if(step===2){
+siteData.desc=input;
+print("HTML:");
+step=3;
+}
+
+else if(step===3){
+siteData.html=input;
+
+await client.from("sites").insert([
+{ name: siteData.name, html: siteData.html }
+]);
+
+print("✔ تم إنشاء: "+siteData.name+".inc");
+
+step=0;
+siteData={};
+}
+}
+});
+
+function print(text){
+let output=document.getElementById("output");
+output.innerHTML+=text+"<br>";
+output.scrollTop=output.scrollHeight;
+}
+
+/* Init */
+addTab();
+
+</script>
+
+</body>
+</html>
